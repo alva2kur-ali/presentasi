@@ -285,6 +285,7 @@ el('btnExportGoogleSlides').addEventListener('click', async () => {
   }
 });
 
+
 function renderSlidesPreview(deck, themeId) {
   const palette = THEMES[themeId] || THEMES.tactical_dark;
   const container = el('slidesContainer');
@@ -301,9 +302,27 @@ function renderSlidesPreview(deck, themeId) {
       ? '<ul class="list-disc pl-5 space-y-1 text-sm">' + s.bullets.map((b) => `<li>${escapeHtml(b)}</li>`).join('') + '</ul>'
       : '';
 
-    const imgHtml = s.image_url
-      ? `<img src="${escapeHtml(s.image_url)}" alt="${escapeHtml(s.image_keyword || '')}" class="w-full sm:w-40 h-28 object-cover rounded-lg border border-white/10 shrink-0" />`
-      : '';
+  async function toPngDataUrl(src) {
+  if (!src) return null;
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => {
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = img.naturalWidth || 800;
+        canvas.height = img.naturalHeight || 450;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL("image/png"));
+      } catch (_) {
+        resolve(null);
+      }
+    };
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
 
     card.innerHTML = `
       <div style="height:5px;background:${palette.cssAccent}"></div>

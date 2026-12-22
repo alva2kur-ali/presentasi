@@ -1,7 +1,7 @@
 /**
  * =====================================================================
  * FRONTEND: WORD TO VISUAL PPT AI (GitHub Pages)
- * File: app.js
+ * File: app.js (Fixed: Preview Image + PNG Conversion for PptxGenJS)
  * =====================================================================
  */
 
@@ -139,19 +139,48 @@ el('btnGenerate').addEventListener('click', async () => {
   }
 });
 
+// Helper: Konversi SVG / Data URI / URL gambar ke PNG Base64 agar aman di PptxGenJS
+async function toPngDataUrl(src) {
+  if (!src) return null;
+  if (/^data:image\/(png|jpeg|jpg|webp);base64,/i.test(src)) {
+    return src;
+  }
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = img.naturalWidth || 800;
+        canvas.height = img.naturalHeight || 450;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/png'));
+      } catch (_) {
+        resolve(null);
+      }
+    };
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
 // Download .PPTX langsung di browser menggunakan PptxGenJS
 el('btnExportPptx').addEventListener('click', async () => {
   if (!currentDeck) return;
   const themeId = el('themeSelect').value;
   const palette = THEMES[themeId] || THEMES.tactical_dark;
 
-  setStatus('Membuat file .PPTX...', 'loading');
+  setStatus('Menyiapkan gambar & membuat .PPTX...', 'loading');
+  el('btnExportPptx').disabled = true;
+
   try {
     const pptx = new PptxGenJS();
     pptx.layout = 'LAYOUT_16x9';
     pptx.title = currentDeck.deck_title || 'Presentasi AI';
 
-    currentDeck.slides.forEach((s, idx) => {
+    for (let idx = 0; idx < currentDeck.slides.length; idx++) {
+      const s = currentDeck.slides[idx];
       const slide = pptx.addSlide();
       slide.background = { color: palette.bg };
 
@@ -207,7 +236,9 @@ el('btnExportPptx').addEventListener('click', async () => {
           fontSize: 24, bold: true, color: palette.title
         });
 
-        const hasImg = Boolean(s.image_url);
+        // Konversi gambar ke PNG base64 jika ada
+        const pngData = s.image_url ? await toPngDataUrl(s.image_url) : null;
+        const hasImg = Boolean(pngData);
         const textWidth = hasImg ? 5.2 : 8.8;
         const bullets = Array.isArray(s.bullets) ? s.bullets : [];
 
@@ -223,7 +254,7 @@ el('btnExportPptx').addEventListener('click', async () => {
 
         if (hasImg) {
           slide.addImage({
-            path: s.image_url,
+            data: pngData,
             x: 6.1, y: 1.4, w: 3.3, h: 2.7
           });
         }
@@ -232,7 +263,7 @@ el('btnExportPptx').addEventListener('click', async () => {
       if (s.speaker_notes) {
         slide.addNotes(s.speaker_notes);
       }
-    });
+    }
 
     const safeName = (currentDeck.deck_title || 'presentasi_ai')
       .replace(/[^a-zA-Z0-9_-]+/g, '_')
@@ -241,7 +272,9 @@ el('btnExportPptx').addEventListener('click', async () => {
     setStatus('File .PPTX berhasil diunduh!', 'ok');
   } catch (err) {
     setStatus('Gagal export PPTX', 'error');
-    showError('Export PPTX gagal (cek koneksi gambar eksternal jika ada): ' + err.message);
+    showError('Export PPTX gagal: ' + err.message);
+  } finally {
+    el('btnExportPptx').disabled = false;
   }
 });
 
@@ -285,7 +318,6 @@ el('btnExportGoogleSlides').addEventListener('click', async () => {
   }
 });
 
-
 function renderSlidesPreview(deck, themeId) {
   const palette = THEMES[themeId] || THEMES.tactical_dark;
   const container = el('slidesContainer');
@@ -302,27 +334,9 @@ function renderSlidesPreview(deck, themeId) {
       ? '<ul class="list-disc pl-5 space-y-1 text-sm">' + s.bullets.map((b) => `<li>${escapeHtml(b)}</li>`).join('') + '</ul>'
       : '';
 
-  async function toPngDataUrl(src) {
-  if (!src) return null;
-  return new Promise((resolve) => {
-    const img = new Image();
-    img.crossOrigin = "anonymous";
-    img.onload = () => {
-      try {
-        const canvas = document.createElement("canvas");
-        canvas.width = img.naturalWidth || 800;
-        canvas.height = img.naturalHeight || 450;
-        const ctx = canvas.getContext("2d");
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        resolve(canvas.toDataURL("image/png"));
-      } catch (_) {
-        resolve(null);
-      }
-    };
-    img.onerror = () => resolve(null);
-    img.src = src;
-  });
-}
+    const imgHtml = s.image_url
+      ? `<img src="${s.image_url}" alt="${escapeHtml(s.image_keyword || 'visual')}" class="w-full sm:w-44 h-28 object-cover rounded-lg border border-white/10 shrink-0" />`
+      : '';
 
     card.innerHTML = `
       <div style="height:5px;background:${palette.cssAccent}"></div>

@@ -11,17 +11,25 @@
   <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
   <style>
     body {
-      background: radial-gradient(circle at top right, #1b2e24 0%, #0b0f0d 55%, #070908 100%);
+      background: radial-gradient(circle at top right, #1b3022 0%, #141b16 55%, #0b0f0d 100%);
       color: #f1f5f2;
       font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
     }
     .glass {
-      background: rgba(20, 30, 25, 0.72);
+      background: rgba(20, 27, 22, 0.78);
       backdrop-filter: blur(12px);
-      border: 1px solid rgba(245, 196, 81, 0.22);
+      border: 1px solid rgba(212, 175, 55, 0.28);
     }
     .gold-glow {
-      box-shadow: 0 0 18px rgba(245, 196, 81, 0.25);
+      box-shadow: 0 0 20px rgba(245, 196, 81, 0.25);
+    }
+    .btn-3d {
+      box-shadow: 0 4px 0 rgba(0, 0, 0, 0.45);
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease;
+    }
+    .btn-3d:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.45);
     }
   </style>
 </head>
@@ -30,13 +38,27 @@
     <!-- Header -->
     <header class="glass rounded-2xl p-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
       <div>
-        <h1 class="text-2xl md:text-3xl font-bold text-[#f5c451] tracking-wide">WORD → VISUAL PPT AI</h1>
-        <p class="text-sm text-emerald-100/80 mt-1">Kolaborasi GitHub Pages + Google Apps Script + Gemini AI</p>
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <h1 class="text-2xl md:text-3xl font-bold text-[#f5c451] tracking-wide">WORD → VISUAL PPT AI</h1>
+          <span class="text-[11px] font-semibold px-2 py-0.5 rounded bg-[#1b3022] border border-[#d4af37]/50 text-[#f5c451]">
+            Backend v3.0
+          </span>
+        </div>
+        <p class="text-sm text-emerald-100/80 mt-1">
+          GitHub Pages + Google Apps Script + Gemini Multi-Model Fallback
+        </p>
       </div>
-      <div class="flex items-center gap-2 text-xs">
+      <div class="flex items-center gap-2 flex-wrap text-xs">
         <span id="statusBadge" class="px-3 py-1.5 rounded-full bg-emerald-950 border border-emerald-500/40 text-emerald-200">
           Siap digunakan
         </span>
+        <span id="modelBadge" class="hidden px-3 py-1.5 rounded-full bg-black/50 border border-[#d4af37]/40 text-[#f5c451]">
+          Model: -
+        </span>
+        <button id="btnCheckModels" type="button"
+          class="px-3 py-1.5 rounded-full bg-black/40 border border-emerald-600/50 text-emerald-100 hover:border-[#f5c451] transition">
+          Cek Model Aktif
+        </button>
       </div>
     </header>
 
@@ -47,20 +69,26 @@
         <h2 class="text-lg font-semibold text-[#f5c451]">1. Input Dokumen & Tema</h2>
 
         <div>
-          <label class="block text-xs text-emerald-100/80 mb-1">Upload File Word (.docx)</label>
+          <label for="titleInput" class="block text-xs text-emerald-100/80 mb-1">Judul Referensi Presentasi (Opsional)</label>
+          <input id="titleInput" type="text" placeholder="Contoh: Paparan Program Kerja Triwulan IV"
+            class="w-full rounded-xl bg-black/40 border border-emerald-700/60 px-3 py-2 text-sm focus:outline-none focus:border-[#f5c451]" />
+        </div>
+
+        <div>
+          <label for="docxFile" class="block text-xs text-emerald-100/80 mb-1">Upload File Word (.docx)</label>
           <input id="docxFile" type="file" accept=".docx"
             class="w-full text-sm file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-[#2f5d46] file:text-white hover:file:bg-[#3a7256] cursor-pointer bg-black/30 rounded-xl border border-emerald-700/50 p-1.5" />
         </div>
 
         <div>
-          <label class="block text-xs text-emerald-100/80 mb-1">Atau Tempel Teks Dokumen</label>
+          <label for="sourceText" class="block text-xs text-emerald-100/80 mb-1">Atau Tempel Teks Dokumen</label>
           <textarea id="sourceText" rows="7" placeholder="Hasil ekstraksi Word akan muncul di sini, atau paste teks manual..."
             class="w-full rounded-xl bg-black/40 border border-emerald-700/60 p-3 text-sm focus:outline-none focus:border-[#f5c451]"></textarea>
         </div>
 
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs text-emerald-100/80 mb-1">Tema Visual</label>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="sm:col-span-2">
+            <label for="themeSelect" class="block text-xs text-emerald-100/80 mb-1">Tema Visual</label>
             <select id="themeSelect" class="w-full rounded-xl bg-black/60 border border-emerald-700/60 px-3 py-2 text-sm focus:outline-none focus:border-[#f5c451]">
               <option value="tactical_dark">Tactical Dark (Hijau & Emas)</option>
               <option value="corporate_blue">Corporate Blue (Terang)</option>
@@ -69,42 +97,57 @@
             </select>
           </div>
           <div>
-            <label class="block text-xs text-emerald-100/80 mb-1">Jumlah Slide</label>
+            <label for="slideCount" class="block text-xs text-emerald-100/80 mb-1">Jumlah Slide</label>
             <input id="slideCount" type="number" min="3" max="20" value="8"
               class="w-full rounded-xl bg-black/40 border border-emerald-700/60 px-3 py-2 text-sm focus:outline-none focus:border-[#f5c451]" />
           </div>
         </div>
 
+        <div>
+          <label for="languageSelect" class="block text-xs text-emerald-100/80 mb-1">Bahasa Output Slide</label>
+          <select id="languageSelect" class="w-full rounded-xl bg-black/60 border border-emerald-700/60 px-3 py-2 text-sm focus:outline-none focus:border-[#f5c451]">
+            <option value="Bahasa Indonesia" selected>Bahasa Indonesia</option>
+            <option value="English">English</option>
+          </select>
+        </div>
+
         <div class="space-y-2 text-sm text-emerald-100/90">
           <label class="flex items-center gap-2 cursor-pointer">
             <input id="includeImages" type="checkbox" checked class="accent-[#f5c451]" />
-            Sertakan ilustrasi visual otomatis sesuai tema (PNG HD)
+            Sertakan ilustrasi visual otomatis (maks. 5 slide, fallback SVG aman)
           </label>
           <label class="flex items-center gap-2 cursor-pointer">
             <input id="forceUpperCase" type="checkbox" checked class="accent-[#f5c451]" />
             Paksa huruf kapital (ALL CAPS) pada judul & poin slide
           </label>
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input id="forceRefresh" type="checkbox" class="accent-[#f5c451]" />
+            Abaikan cache server & generate ulang dari AI
+          </label>
         </div>
 
-        <button id="btnGenerate"
-          class="w-full py-3 rounded-xl font-semibold bg-[#f5c451] text-black hover:bg-[#ffd46e] transition gold-glow">
+        <button id="btnGenerate" type="button"
+          class="w-full py-3 rounded-xl font-semibold bg-[#f5c451] text-black hover:bg-[#ffd46e] transition gold-glow btn-3d disabled:opacity-50 disabled:cursor-not-allowed">
           Buat Presentasi dengan AI
         </button>
 
-        <div id="logBox" class="hidden rounded-xl bg-black/50 border border-red-500/40 p-3 text-xs text-red-200 whitespace-pre-wrap"></div>
+        <div id="logBox" class="hidden rounded-xl bg-black/60 border border-red-500/40 p-3 text-xs text-red-200 whitespace-pre-wrap"></div>
       </section>
 
       <!-- Kolom Kanan: Preview & Export -->
       <section class="lg:col-span-7 glass rounded-2xl p-5 space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <h2 class="text-lg font-semibold text-[#f5c451]">2. Preview Slide & Export</h2>
+          <div>
+            <h2 class="text-lg font-semibold text-[#f5c451]">2. Preview Slide & Export</h2>
+            <p id="slideMeta" class="text-xs text-emerald-100/60">Layout: cover, bullets, two-column, big-number, quote</p>
+          </div>
           <div class="flex flex-wrap gap-2">
-            <button id="btnExportPptx" disabled
-              class="px-4 py-2 rounded-lg text-sm font-semibold bg-emerald-700 text-white hover:bg-emerald-600 disabled:opacity-40 disabled:cursor-not-allowed">
+            <button id="btnExportPptx" type="button" disabled
+              class="px-4 py-2 rounded-lg text-sm font-semibold bg-emerald-700 text-white hover:bg-emerald-600 btn-3d disabled:opacity-40 disabled:cursor-not-allowed">
               Download .PPTX (Cepat)
             </button>
-            <button id="btnExportGoogleSlides" disabled
-              class="px-4 py-2 rounded-lg text-sm font-semibold bg-sky-700 text-white hover:bg-sky-600 disabled:opacity-40 disabled:cursor-not-allowed">
+            <button id="btnExportGoogleSlides" type="button" disabled
+              class="px-4 py-2 rounded-lg text-sm font-semibold bg-sky-700 text-white hover:bg-sky-600 btn-3d disabled:opacity-40 disabled:cursor-not-allowed">
               Buat Google Slides
             </button>
           </div>
@@ -121,6 +164,6 @@
     </div>
   </div>
 
-  <script src="app.js"></script>
+  <script src="app.js?v=3.0.0"></script>
 </body>
 </html>

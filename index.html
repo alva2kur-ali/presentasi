@@ -41,7 +41,7 @@
         <div class="flex items-center gap-2.5 flex-wrap">
           <h1 class="text-2xl md:text-3xl font-bold text-[#f5c451] tracking-wide">SLIDEKU</h1>
           <span class="text-[11px] font-semibold px-2 py-0.5 rounded bg-[#1b3022] border border-[#d4af37]/50 text-[#f5c451]">
-            Backend v3.0
+            v3.1.0 • Auto &amp; Custom Header
           </span>
         </div>
         <p class="text-sm text-emerald-100/80 mt-1">
@@ -66,7 +66,7 @@
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
       <!-- Kolom Kiri: Input -->
       <section class="lg:col-span-5 glass rounded-2xl p-5 space-y-4">
-        <h2 class="text-lg font-semibold text-[#f5c451]">1. Input Dokumen & Tema</h2>
+        <h2 class="text-lg font-semibold text-[#f5c451]">1. Input Dokumen &amp; Template</h2>
 
         <div>
           <label for="titleInput" class="block text-xs text-emerald-100/80 mb-1">Judul Referensi Presentasi (Opsional)</label>
@@ -82,33 +82,79 @@
 
         <div>
           <label for="sourceText" class="block text-xs text-emerald-100/80 mb-1">Atau Tempel Teks Dokumen</label>
-          <textarea id="sourceText" rows="7" placeholder="Hasil ekstraksi Word akan muncul di sini, atau paste teks manual..."
+          <textarea id="sourceText" rows="6" placeholder="Hasil ekstraksi Word akan muncul di sini, atau paste teks manual..."
             class="w-full rounded-xl bg-black/40 border border-emerald-700/60 p-3 text-sm focus:outline-none focus:border-[#f5c451]"></textarea>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div class="sm:col-span-2">
-            <label for="themeSelect" class="block text-xs text-emerald-100/80 mb-1">Tema Visual</label>
-            <select id="themeSelect" class="w-full rounded-xl bg-black/60 border border-emerald-700/60 px-3 py-2 text-sm focus:outline-none focus:border-[#f5c451]">
-              <option value="tactical_dark">Tactical Dark (Hijau & Emas)</option>
-              <option value="corporate_blue">Corporate Blue (Terang)</option>
-              <option value="modern_slate">Modern Slate (Teknologi)</option>
-              <option value="warm_business">Warm Business (Elegan)</option>
-            </select>
+        <!-- Mode Template: Otomatis vs Custom -->
+        <div class="rounded-xl bg-black/35 border border-[#d4af37]/30 p-3.5 space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="templateMode" class="block text-xs text-emerald-100/80 mb-1">Mode Template</label>
+              <select id="templateMode" class="w-full rounded-xl bg-black/70 border border-emerald-700/60 px-3 py-2 text-sm focus:outline-none focus:border-[#f5c451]">
+                <option value="auto" selected>Otomatis (AI Full)</option>
+                <option value="custom">Custom (Header Terkunci)</option>
+              </select>
+            </div>
+            <div>
+              <label for="themeSelect" class="block text-xs text-emerald-100/80 mb-1">Tema Visual</label>
+              <select id="themeSelect" class="w-full rounded-xl bg-black/70 border border-emerald-700/60 px-3 py-2 text-sm focus:outline-none focus:border-[#f5c451]">
+                <option value="tactical_dark">Tactical Dark (Hijau &amp; Emas)</option>
+                <option value="corporate_blue">Corporate Blue (Terang)</option>
+                <option value="modern_slate">Modern Slate (Teknologi)</option>
+                <option value="warm_business">Warm Business (Elegan)</option>
+              </select>
+            </div>
           </div>
+
+          <!-- Panel Custom Header -->
+          <div id="customHeaderPanel" class="hidden space-y-2.5 pt-2 border-t border-emerald-800/70">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-[#f5c451]">Pengaturan Header Terkunci</span>
+              <label class="flex items-center gap-1.5 text-[11px] text-emerald-100/85 cursor-pointer">
+                <input id="lockHeaderAllSlides" type="checkbox" checked class="accent-[#f5c451]" />
+                Kunci di semua slide
+              </label>
+            </div>
+
+            <div>
+              <label for="customHeaderText" class="block text-[11px] text-emerald-100/75 mb-1">Teks Header Satuan / Instansi</label>
+              <input id="customHeaderText" type="text" value="PUSDIKTER PUSTERAD — STAF PERSONEL BAGUM"
+                class="w-full rounded-lg bg-black/50 border border-emerald-700/60 px-3 py-1.5 text-xs focus:outline-none focus:border-[#f5c451]" />
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label for="customHeaderTag" class="block text-[11px] text-emerald-100/75 mb-1">Label Kanan (Opsional)</label>
+                <input id="customHeaderTag" type="text" value="INTERNAL"
+                  class="w-full rounded-lg bg-black/50 border border-emerald-700/60 px-3 py-1.5 text-xs focus:outline-none focus:border-[#f5c451]" />
+              </div>
+              <div>
+                <label for="customLogoFile" class="block text-[11px] text-emerald-100/75 mb-1">Logo / Emblem (PNG/JPG)</label>
+                <input id="customLogoFile" type="file" accept="image/png,image/jpeg,image/webp"
+                  class="w-full text-[11px] file:mr-2 file:py-1 file:px-2 file:rounded file:border-0 file:bg-[#2f5d46] file:text-white bg-black/40 rounded-lg border border-emerald-700/50 p-1" />
+              </div>
+            </div>
+            <div class="flex items-center justify-between text-[11px] text-emerald-100/70">
+              <span id="logoStatus">Belum ada logo custom</span>
+              <button id="btnClearLogo" type="button" class="text-amber-300 hover:underline">Hapus Logo</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label for="slideCount" class="block text-xs text-emerald-100/80 mb-1">Jumlah Slide</label>
             <input id="slideCount" type="number" min="3" max="20" value="8"
               class="w-full rounded-xl bg-black/40 border border-emerald-700/60 px-3 py-2 text-sm focus:outline-none focus:border-[#f5c451]" />
           </div>
-        </div>
-
-        <div>
-          <label for="languageSelect" class="block text-xs text-emerald-100/80 mb-1">Bahasa Output Slide</label>
-          <select id="languageSelect" class="w-full rounded-xl bg-black/60 border border-emerald-700/60 px-3 py-2 text-sm focus:outline-none focus:border-[#f5c451]">
-            <option value="Bahasa Indonesia" selected>Bahasa Indonesia</option>
-            <option value="English">English</option>
-          </select>
+          <div>
+            <label for="languageSelect" class="block text-xs text-emerald-100/80 mb-1">Bahasa Output Slide</label>
+            <select id="languageSelect" class="w-full rounded-xl bg-black/60 border border-emerald-700/60 px-3 py-2 text-sm focus:outline-none focus:border-[#f5c451]">
+              <option value="Bahasa Indonesia" selected>Bahasa Indonesia</option>
+              <option value="English">English</option>
+            </select>
+          </div>
         </div>
 
         <div class="space-y-2 text-sm text-emerald-100/90">
@@ -118,11 +164,11 @@
           </label>
           <label class="flex items-center gap-2 cursor-pointer">
             <input id="forceUpperCase" type="checkbox" checked class="accent-[#f5c451]" />
-            Paksa huruf kapital (ALL CAPS) pada judul & poin slide
+            Paksa huruf kapital (ALL CAPS) pada judul &amp; poin slide
           </label>
           <label class="flex items-center gap-2 cursor-pointer">
             <input id="forceRefresh" type="checkbox" class="accent-[#f5c451]" />
-            Abaikan cache server & generate ulang dari AI
+            Abaikan cache server &amp; generate ulang dari AI
           </label>
         </div>
 
@@ -138,7 +184,7 @@
       <section class="lg:col-span-7 glass rounded-2xl p-5 space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
-            <h2 class="text-lg font-semibold text-[#f5c451]">2. Preview Slide & Export</h2>
+            <h2 class="text-lg font-semibold text-[#f5c451]">2. Preview Slide &amp; Export</h2>
             <p id="slideMeta" class="text-xs text-emerald-100/60">Layout: cover, bullets, two-column, big-number, quote</p>
           </div>
           <div class="flex flex-wrap gap-2">
@@ -164,6 +210,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=3.0.0"></script>
+  <script src="app.js?v=3.1.0"></script>
 </body>
 </html>

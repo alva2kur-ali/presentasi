@@ -1,11 +1,11 @@
 /**
  * =====================================================================
  * FRONTEND: WORD TO VISUAL PPT AI (GitHub Pages)
- * File: app.js (v3.1.0 - Mode Template Otomatis / Custom Header Terkunci)
+ * File: app.js (v3.2.0 - Mode Otomatis / Custom Header + Sinkron Log)
  * =====================================================================
  */
 
-const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbwiYlakBwpkMSUQvCqQ9qEs-PJQjeGYszBtdVkqKalkCHfb05qGa2jRh8InrWeuQuIz/exec';
+const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycby45jSnuJ7Yv1qxu433C47LR5mWb6wAY1_7wwdW4OezW5kKiHP3ErjlS6wjKG2aYQhI/exec';
 
 const THEMES = {
   tactical_dark: {
@@ -122,7 +122,6 @@ el('customLogoFile')?.addEventListener('change', (e) => {
   reader.onload = () => {
     const img = new Image();
     img.onload = () => {
-      // Kompres logo ke PNG kecil agar aman untuk preview, PPTX, dan payload Apps Script
       const c = document.createElement('canvas');
       const maxDim = 160;
       const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
@@ -145,7 +144,6 @@ el('btnClearLogo')?.addEventListener('click', () => {
   if (currentDeck) renderSlidesPreview(currentDeck, el('themeSelect').value);
 });
 
-// Cek daftar model aktif di Apps Script
 el('btnCheckModels')?.addEventListener('click', async () => {
   showError('');
   setStatus('Mengecek model aktif...', 'loading');
@@ -163,7 +161,6 @@ el('btnCheckModels')?.addEventListener('click', async () => {
   }
 });
 
-// Ekstrak teks dari file .docx menggunakan mammoth.js
 el('docxFile').addEventListener('change', async (e) => {
   const file = e.target.files && e.target.files[0];
   if (!file) return;
@@ -280,7 +277,6 @@ async function resolveSlidePng(slide, themeId, index) {
   return buildThemedArtworkPng(slide, themeId, index);
 }
 
-// Generate JSON slide via Apps Script + Gemini AI
 el('btnGenerate').addEventListener('click', async () => {
   const text = el('sourceText').value.trim();
   const title = el('titleInput').value.trim();
@@ -356,7 +352,6 @@ el('btnGenerate').addEventListener('click', async () => {
   }
 });
 
-// Download .PPTX langsung di browser menggunakan PptxGenJS
 el('btnExportPptx').addEventListener('click', async () => {
   if (!currentDeck) return;
   const themeId = el('themeSelect').value;
@@ -378,7 +373,6 @@ el('btnExportPptx').addEventListener('click', async () => {
       const slide = pptx.addSlide();
       slide.background = { color: palette.bg };
 
-      // Garis aksen atau Header Terkunci
       if (hasLockedHeader) {
         slide.addShape(pptx.ShapeType.rect, {
           x: 0, y: 0, w: 10, h: 0.48, fill: { color: palette.headerBg }
@@ -526,7 +520,6 @@ el('btnExportPptx').addEventListener('click', async () => {
   }
 });
 
-// Export ke Google Slides lewat Apps Script
 el('btnExportGoogleSlides').addEventListener('click', async () => {
   if (!currentDeck) return;
   const theme = el('themeSelect').value;
@@ -562,7 +555,7 @@ el('btnExportGoogleSlides').addEventListener('click', async () => {
     const box = el('exportLinks');
     box.classList.remove('hidden');
     box.innerHTML = `
-      <div class="font-semibold text-emerald-300">Google Slides berhasil dibuat!</div>
+      <div class="font-semibold text-emerald-300">Google Slides berhasil dibuat &amp; dicatat ke Log_Slide!</div>
       <div><a href="${json.data.slidesUrl}" target="_blank" class="underline text-[#f5c451]">Buka di Google Slides</a></div>
       <div><a href="${json.data.pptxExportUrl}" target="_blank" class="underline text-sky-300">Download .PPTX dari Google Drive</a></div>
     `;

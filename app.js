@@ -1,7 +1,7 @@
 /**
  * =====================================================================
  * FRONTEND: WORD TO VISUAL PPT AI (GitHub Pages)
- * File: app.js (Tanpa Input URL + Ilustrasi Canvas PNG Sesuai Tema)
+ * File: app.js (v3.1.0 - Mode Template Otomatis / Custom Header Terkunci)
  * =====================================================================
  */
 
@@ -12,11 +12,13 @@ const THEMES = {
     name: 'Tactical Dark',
     bg: '111915',
     card: '1B2821',
+    headerBg: '0B100E',
     title: 'F5C451',
     text: 'F1F5F2',
     accent: '2F5D46',
     cssBg: '#111915',
     cssCard: '#1b2821',
+    cssHeaderBg: '#0b100e',
     cssTitle: '#f5c451',
     cssText: '#f1f5f2',
     cssAccent: '#2f5d46'
@@ -25,11 +27,13 @@ const THEMES = {
     name: 'Corporate Blue',
     bg: 'F8FAFC',
     card: 'FFFFFF',
+    headerBg: '0F172A',
     title: '0F172A',
     text: '334155',
     accent: '1D4ED8',
     cssBg: '#f8fafc',
     cssCard: '#ffffff',
+    cssHeaderBg: '#0f172a',
     cssTitle: '#0f172a',
     cssText: '#334155',
     cssAccent: '#1d4ed8'
@@ -38,11 +42,13 @@ const THEMES = {
     name: 'Modern Slate',
     bg: '0F172A',
     card: '1E293B',
+    headerBg: '090D16',
     title: '38BDF8',
     text: 'E2E8F0',
     accent: '6366F1',
     cssBg: '#0f172a',
     cssCard: '#1e293b',
+    cssHeaderBg: '#090d16',
     cssTitle: '#38bdf8',
     cssText: '#e2e8f0',
     cssAccent: '#6366f1'
@@ -51,11 +57,13 @@ const THEMES = {
     name: 'Warm Business',
     bg: 'FFFBF5',
     card: 'FFF3E4',
+    headerBg: '431407',
     title: '7C2D12',
     text: '431407',
     accent: 'EA580C',
     cssBg: '#fffbf5',
     cssCard: '#fff3e4',
+    cssHeaderBg: '#431407',
     cssTitle: '#7c2d12',
     cssText: '#431407',
     cssAccent: '#ea580c'
@@ -63,6 +71,7 @@ const THEMES = {
 };
 
 let currentDeck = null;
+let customLogoDataUrl = '';
 
 const el = (id) => document.getElementById(id);
 
@@ -71,6 +80,88 @@ function fmtText(str) {
   if (!s) return '';
   return el('forceUpperCase')?.checked ? s.toLocaleUpperCase('id-ID') : s;
 }
+
+function getTemplateConfig() {
+  const mode = el('templateMode')?.value || 'auto';
+  const isCustom = mode === 'custom';
+  return {
+    mode,
+    isCustom,
+    header: {
+      locked: isCustom && (el('lockHeaderAllSlides')?.checked ?? true),
+      text: fmtText(el('customHeaderText')?.value || 'PUSDIKTER PUSTERAD — STAF PERSONEL BAGUM'),
+      tag: fmtText(el('customHeaderTag')?.value || 'INTERNAL'),
+      logoDataUrl: isCustom ? customLogoDataUrl : ''
+    }
+  };
+}
+
+function syncCustomPanel() {
+  const isCustom = el('templateMode')?.value === 'custom';
+  el('customHeaderPanel')?.classList.toggle('hidden', !isCustom);
+  if (currentDeck) {
+    renderSlidesPreview(currentDeck, el('themeSelect').value);
+  }
+}
+
+el('templateMode')?.addEventListener('change', syncCustomPanel);
+el('lockHeaderAllSlides')?.addEventListener('change', () => {
+  if (currentDeck) renderSlidesPreview(currentDeck, el('themeSelect').value);
+});
+el('customHeaderText')?.addEventListener('input', () => {
+  if (currentDeck) renderSlidesPreview(currentDeck, el('themeSelect').value);
+});
+el('customHeaderTag')?.addEventListener('input', () => {
+  if (currentDeck) renderSlidesPreview(currentDeck, el('themeSelect').value);
+});
+
+el('customLogoFile')?.addEventListener('change', (e) => {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      // Kompres logo ke PNG kecil agar aman untuk preview, PPTX, dan payload Apps Script
+      const c = document.createElement('canvas');
+      const maxDim = 160;
+      const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+      c.width = Math.max(1, Math.round((img.width || 120) * scale));
+      c.height = Math.max(1, Math.round((img.height || 120) * scale));
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      customLogoDataUrl = c.toDataURL('image/png');
+      el('logoStatus').textContent = 'Logo siap: ' + file.name;
+      if (currentDeck) renderSlidesPreview(currentDeck, el('themeSelect').value);
+    };
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+});
+
+el('btnClearLogo')?.addEventListener('click', () => {
+  customLogoDataUrl = '';
+  if (el('customLogoFile')) el('customLogoFile').value = '';
+  el('logoStatus').textContent = 'Belum ada logo custom';
+  if (currentDeck) renderSlidesPreview(currentDeck, el('themeSelect').value);
+});
+
+// Cek daftar model aktif di Apps Script
+el('btnCheckModels')?.addEventListener('click', async () => {
+  showError('');
+  setStatus('Mengecek model aktif...', 'loading');
+  try {
+    const res = await fetch(DEFAULT_GAS_URL + '?action=list_models');
+    const json = await res.json();
+    if (!json.ok) throw new Error(json.error || 'Gagal mengecek model.');
+    const badge = el('modelBadge');
+    badge.classList.remove('hidden');
+    badge.textContent = 'Model: ' + (json.models && json.models[0] ? json.models[0] : 'aktif');
+    setStatus('Model aktif terdeteksi (' + (json.count || 0) + ')', 'ok');
+  } catch (err) {
+    setStatus('Gagal cek model', 'error');
+    showError(err.message);
+  }
+});
 
 // Ekstrak teks dari file .docx menggunakan mammoth.js
 el('docxFile').addEventListener('change', async (e) => {
@@ -89,7 +180,6 @@ el('docxFile').addEventListener('change', async (e) => {
   }
 });
 
-// Buat ilustrasi PNG HD berbasis Canvas sesuai tema (bebas error di preview & PPTX)
 function buildThemedArtworkPng(slide, themeId, index) {
   const p = THEMES[themeId] || THEMES.tactical_dark;
   const canvas = document.createElement('canvas');
@@ -97,14 +187,12 @@ function buildThemedArtworkPng(slide, themeId, index) {
   canvas.height = 540;
   const ctx = canvas.getContext('2d');
 
-  // Latar gradasi tema
   const grad = ctx.createLinearGradient(0, 0, 960, 540);
   grad.addColorStop(0, p.cssBg);
   grad.addColorStop(1, p.cssCard);
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 960, 540);
 
-  // Ornamen geometris bervariasi per slide
   ctx.save();
   ctx.globalAlpha = 0.24;
   ctx.fillStyle = p.cssAccent;
@@ -122,18 +210,15 @@ function buildThemedArtworkPng(slide, themeId, index) {
   }
   ctx.restore();
 
-  // Bingkai kartu elegan
   ctx.strokeStyle = p.cssTitle;
   ctx.globalAlpha = 0.55;
   ctx.lineWidth = 4;
   ctx.strokeRect(48, 48, 864, 444);
   ctx.globalAlpha = 1;
 
-  // Garis aksen kiri
   ctx.fillStyle = p.cssTitle;
   ctx.fillRect(92, 130, 10, 280);
 
-  // Label topik
   const label = fmtText(slide.image_keyword || slide.title || `SLIDE ${index + 1}`);
   ctx.fillStyle = p.cssTitle;
   ctx.font = 'bold 42px "Segoe UI", Arial, sans-serif';
@@ -164,15 +249,12 @@ function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight) {
   if (line) ctx.fillText(line, x, curY);
 }
 
-// Konversi sumber gambar apa pun ke PNG Base64 aman (dengan fallback artwork tema)
 async function resolveSlidePng(slide, themeId, index) {
   const includeImages = el('includeImages')?.checked !== false;
   if (!includeImages) return null;
 
   const src = slide.image_url || '';
-  if (/^data:image\/(png|jpeg|jpg|webp);base64,/i.test(src)) {
-    return src;
-  }
+  if (/^data:image\/(png|jpeg|jpg|webp);base64,/i.test(src)) return src;
 
   if (src && !/^data:image\/svg\+xml/i.test(src)) {
     const loaded = await new Promise((resolve) => {
@@ -201,9 +283,13 @@ async function resolveSlidePng(slide, themeId, index) {
 // Generate JSON slide via Apps Script + Gemini AI
 el('btnGenerate').addEventListener('click', async () => {
   const text = el('sourceText').value.trim();
+  const title = el('titleInput').value.trim();
   const theme = el('themeSelect').value;
   const slideCount = parseInt(el('slideCount').value, 10) || 8;
+  const language = el('languageSelect').value;
   const includeImages = el('includeImages').checked;
+  const forceRefresh = el('forceRefresh').checked;
+  const tpl = getTemplateConfig();
 
   showError('');
   el('exportLinks').classList.add('hidden');
@@ -223,10 +309,20 @@ el('btnGenerate').addEventListener('click', async () => {
       body: JSON.stringify({
         action: 'generate_slides_json',
         text,
+        title,
         theme,
         slideCount,
-        includeImages: false, // Artwork HD dibuat lokal agar cepat & bebas timeout
-        language: 'Bahasa Indonesia'
+        language,
+        includeImages: false,
+        forceRefresh,
+        templateConfig: {
+          mode: tpl.mode,
+          header: {
+            locked: tpl.header.locked,
+            text: tpl.header.text,
+            tag: tpl.header.tag
+          }
+        }
       })
     });
 
@@ -240,6 +336,12 @@ el('btnGenerate').addEventListener('click', async () => {
       currentDeck.slides.forEach((s, i) => {
         s.image_url = buildThemedArtworkPng(s, theme, i);
       });
+    }
+
+    if (json.modelUsed) {
+      const badge = el('modelBadge');
+      badge.classList.remove('hidden');
+      badge.textContent = 'Model: ' + json.modelUsed;
     }
 
     renderSlidesPreview(currentDeck, theme);
@@ -259,6 +361,9 @@ el('btnExportPptx').addEventListener('click', async () => {
   if (!currentDeck) return;
   const themeId = el('themeSelect').value;
   const palette = THEMES[themeId] || THEMES.tactical_dark;
+  const tpl = getTemplateConfig();
+  const hasLockedHeader = tpl.header.locked;
+  const topOffset = hasLockedHeader ? 0.62 : 0.14;
 
   setStatus('Membuat file .PPTX...', 'loading');
   el('btnExportPptx').disabled = true;
@@ -273,10 +378,39 @@ el('btnExportPptx').addEventListener('click', async () => {
       const slide = pptx.addSlide();
       slide.background = { color: palette.bg };
 
-      // Garis aksen atas
-      slide.addShape(pptx.ShapeType.rect, {
-        x: 0, y: 0, w: 10, h: 0.14, fill: { color: palette.accent }
-      });
+      // Garis aksen atau Header Terkunci
+      if (hasLockedHeader) {
+        slide.addShape(pptx.ShapeType.rect, {
+          x: 0, y: 0, w: 10, h: 0.48, fill: { color: palette.headerBg }
+        });
+        slide.addShape(pptx.ShapeType.rect, {
+          x: 0, y: 0.48, w: 10, h: 0.04, fill: { color: palette.title }
+        });
+
+        let textX = 0.35;
+        if (tpl.header.logoDataUrl) {
+          slide.addImage({
+            data: tpl.header.logoDataUrl,
+            x: 0.25, y: 0.08, w: 0.32, h: 0.32
+          });
+          textX = 0.68;
+        }
+
+        slide.addText(tpl.header.text, {
+          x: textX, y: 0.11, w: 7.4, h: 0.26,
+          fontSize: 10, bold: true, color: palette.title, fontFace: 'Arial'
+        });
+
+        const rightLabel = [tpl.header.tag, `SLIDE ${idx + 1}`].filter(Boolean).join(' • ');
+        slide.addText(rightLabel, {
+          x: 7.8, y: 0.11, w: 1.95, h: 0.26,
+          fontSize: 9, bold: true, color: 'F1F5F2', align: 'right', fontFace: 'Arial'
+        });
+      } else {
+        slide.addShape(pptx.ShapeType.rect, {
+          x: 0, y: 0, w: 10, h: 0.14, fill: { color: palette.accent }
+        });
+      }
 
       const title = fmtText(s.title || currentDeck.deck_title || '');
       const subtitle = fmtText(s.subtitle || '');
@@ -284,64 +418,66 @@ el('btnExportPptx').addEventListener('click', async () => {
 
       if (idx === 0 || s.layout === 'cover') {
         slide.addText(title, {
-          x: 0.7, y: 1.75, w: 8.6, h: 1.4,
+          x: 0.7, y: topOffset + 1.1, w: 8.6, h: 1.35,
           fontSize: 34, bold: true, color: palette.title, fontFace: 'Arial'
         });
         if (subtitle) {
           slide.addText(subtitle, {
-            x: 0.7, y: 3.25, w: 7.8, h: 0.9,
+            x: 0.7, y: topOffset + 2.55, w: 7.8, h: 0.9,
             fontSize: 18, color: palette.text, fontFace: 'Arial'
           });
         }
       } else if (s.layout === 'big-number' && s.metric_value) {
         slide.addText(title, {
-          x: 0.6, y: 0.45, w: 8.8, h: 0.7,
+          x: 0.6, y: topOffset + 0.1, w: 8.8, h: 0.65,
           fontSize: 24, bold: true, color: palette.title
         });
         slide.addText(fmtText(s.metric_value), {
-          x: 0.6, y: 1.65, w: 4.0, h: 1.5,
-          fontSize: 56, bold: true, color: palette.accent
+          x: 0.6, y: topOffset + 1.15, w: 4.0, h: 1.4,
+          fontSize: 54, bold: true, color: palette.accent
         });
         slide.addText(fmtText(s.metric_label || ''), {
-          x: 0.6, y: 3.2, w: 4.0, h: 0.9,
+          x: 0.6, y: topOffset + 2.6, w: 4.0, h: 0.85,
           fontSize: 15, color: palette.text
         });
         if (bullets.length) {
           slide.addText(
             bullets.map((b) => ({ text: b, options: { bullet: true } })),
-            { x: 4.9, y: 1.55, w: 4.5, h: 3.4, fontSize: 15, color: palette.text, valign: 'top' }
+            { x: 4.9, y: topOffset + 1.05, w: 4.5, h: 3.1, fontSize: 15, color: palette.text, valign: 'top' }
           );
         }
       } else if (s.layout === 'quote') {
         slide.addText('“' + (title || subtitle) + '”', {
-          x: 1.0, y: 1.75, w: 8.0, h: 2.0,
+          x: 1.0, y: topOffset + 1.1, w: 8.0, h: 1.9,
           fontSize: 26, italic: true, bold: true, color: palette.title, align: 'center'
         });
         if (subtitle) {
           slide.addText(subtitle, {
-            x: 1.0, y: 3.85, w: 8.0, h: 0.6,
+            x: 1.0, y: topOffset + 3.1, w: 8.0, h: 0.6,
             fontSize: 15, color: palette.text, align: 'center'
           });
         }
       } else if (s.layout === 'two-column' && bullets.length >= 2) {
         slide.addText(title, {
-          x: 0.6, y: 0.4, w: 8.8, h: 0.7,
+          x: 0.6, y: topOffset + 0.1, w: 8.8, h: 0.65,
           fontSize: 24, bold: true, color: palette.title
         });
         const mid = Math.ceil(bullets.length / 2);
         const left = bullets.slice(0, mid);
         const right = bullets.slice(mid);
-        slide.addShape(pptx.ShapeType.rect, { x: 0.6, y: 1.3, w: 4.25, h: 3.6, fill: { color: palette.card } });
-        slide.addShape(pptx.ShapeType.rect, { x: 5.15, y: 1.3, w: 4.25, h: 3.6, fill: { color: palette.card } });
+        const cardY = topOffset + 0.9;
+        const cardH = Math.max(2.6, 4.75 - cardY);
+        slide.addShape(pptx.ShapeType.rect, { x: 0.6, y: cardY, w: 4.25, h: cardH, fill: { color: palette.card } });
+        slide.addShape(pptx.ShapeType.rect, { x: 5.15, y: cardY, w: 4.25, h: cardH, fill: { color: palette.card } });
         slide.addText(left.map((b) => ({ text: b, options: { bullet: true, breakLine: true } })), {
-          x: 0.85, y: 1.55, w: 3.75, h: 3.1, fontSize: 15, color: palette.text, valign: 'top'
+          x: 0.85, y: cardY + 0.22, w: 3.75, h: cardH - 0.4, fontSize: 15, color: palette.text, valign: 'top'
         });
         slide.addText(right.map((b) => ({ text: b, options: { bullet: true, breakLine: true } })), {
-          x: 5.4, y: 1.55, w: 3.75, h: 3.1, fontSize: 15, color: palette.text, valign: 'top'
+          x: 5.4, y: cardY + 0.22, w: 3.75, h: cardH - 0.4, fontSize: 15, color: palette.text, valign: 'top'
         });
       } else {
         slide.addText(title, {
-          x: 0.6, y: 0.4, w: 8.8, h: 0.7,
+          x: 0.6, y: topOffset + 0.1, w: 8.8, h: 0.65,
           fontSize: 24, bold: true, color: palette.title
         });
 
@@ -355,7 +491,7 @@ el('btnExportPptx').addEventListener('click', async () => {
           slide.addText(
             bullets.map((b) => ({ text: b, options: { bullet: true, breakLine: true } })),
             {
-              x: textX, y: 1.35, w: textW, h: 3.6,
+              x: textX, y: topOffset + 0.95, w: textW, h: 3.4,
               fontSize: 16, color: palette.text, valign: 'top', lineSpacing: 26
             }
           );
@@ -365,7 +501,7 @@ el('btnExportPptx').addEventListener('click', async () => {
           slide.addImage({
             data: pngData,
             x: imgOnLeft ? 0.6 : 6.05,
-            y: 1.4,
+            y: topOffset + 1.0,
             w: 3.35,
             h: 2.55
           });
@@ -394,6 +530,7 @@ el('btnExportPptx').addEventListener('click', async () => {
 el('btnExportGoogleSlides').addEventListener('click', async () => {
   if (!currentDeck) return;
   const theme = el('themeSelect').value;
+  const tpl = getTemplateConfig();
 
   setStatus('Membuat Google Slides...', 'loading');
   el('btnExportGoogleSlides').disabled = true;
@@ -405,7 +542,16 @@ el('btnExportGoogleSlides').addEventListener('click', async () => {
       body: JSON.stringify({
         action: 'create_google_slides',
         deck: currentDeck,
-        theme
+        theme,
+        templateConfig: {
+          mode: tpl.mode,
+          header: {
+            locked: tpl.header.locked,
+            text: tpl.header.text,
+            tag: tpl.header.tag,
+            logoDataUrl: tpl.header.logoDataUrl
+          }
+        }
       })
     });
     const json = await res.json();
@@ -431,6 +577,7 @@ el('btnExportGoogleSlides').addEventListener('click', async () => {
 
 function renderSlidesPreview(deck, themeId) {
   const palette = THEMES[themeId] || THEMES.tactical_dark;
+  const tpl = getTemplateConfig();
   const container = el('slidesContainer');
   container.innerHTML = '';
 
@@ -451,8 +598,22 @@ function renderSlidesPreview(deck, themeId) {
       ? `<img src="${imgSrc}" alt="${escapeHtml(s.image_keyword || 'visual')}" class="w-full sm:w-48 h-28 object-cover rounded-lg border border-white/15 shrink-0" />`
       : '';
 
+    const headerBarHtml = tpl.header.locked
+      ? `
+        <div class="px-4 py-2 flex items-center justify-between gap-2 border-b" style="background:${palette.cssHeaderBg};border-color:${palette.cssTitle}55">
+          <div class="flex items-center gap-2 min-w-0">
+            ${tpl.header.logoDataUrl ? `<img src="${tpl.header.logoDataUrl}" alt="logo" class="w-5 h-5 object-contain shrink-0" />` : ''}
+            <span class="text-[11px] font-bold tracking-wide truncate" style="color:${palette.cssTitle}">${escapeHtml(tpl.header.text)}</span>
+          </div>
+          <span class="text-[10px] font-semibold uppercase px-2 py-0.5 rounded bg-white/10 text-white shrink-0">
+            ${escapeHtml([tpl.header.tag, `SLIDE ${i + 1}`].filter(Boolean).join(' • '))}
+          </span>
+        </div>
+      `
+      : `<div style="height:5px;background:${palette.cssAccent}"></div>`;
+
     card.innerHTML = `
-      <div style="height:5px;background:${palette.cssAccent}"></div>
+      ${headerBarHtml}
       <div class="p-4 space-y-2">
         <div class="flex items-center justify-between text-[11px] opacity-70">
           <span>Slide ${i + 1} · ${escapeHtml(s.layout || 'bullets')}</span>
@@ -511,3 +672,5 @@ function escapeHtml(str) {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
 }
+
+syncCustomPanel();

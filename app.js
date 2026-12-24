@@ -5,7 +5,7 @@
  * =====================================================================
  */
 
-const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbxWehtrY_dCdE3fPbEnQiHGqqeJiS_KUXE3peK7ywLGLn5bxfMQivR6I57OymosKxaf/exec';
+const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycby45jSnuJ7Yv1qxu433C47LR5mWb6wAY1_7wwdW4OezW5kKiHP3ErjlS6wjKG2aYQhI/exec';
 
 const THEMES = {
   tactical_dark: {
@@ -89,8 +89,8 @@ function getTemplateConfig() {
     isCustom,
     header: {
       locked: isCustom && (el('lockHeaderAllSlides')?.checked ?? true),
-      text: fmtText(el('customHeaderText')?.value || ''),
-      tag: fmtText(el('customHeaderTag')?.value || 'HALAMAN'),
+      text: fmtText(el('customHeaderText')?.value || 'PUSDIKTER PUSTERAD — STAF PERSONEL BAGUM'),
+      tag: fmtText(el('customHeaderTag')?.value || 'INTERNAL'),
       logoDataUrl: isCustom ? customLogoDataUrl : ''
     }
   };
@@ -337,7 +337,7 @@ el('btnGenerate').addEventListener('click', async () => {
     if (json.modelUsed) {
       const badge = el('modelBadge');
       badge.classList.remove('hidden');
-      
+      badge.textContent = 'Model: ' + json.modelUsed;
     }
 
     renderSlidesPreview(currentDeck, theme);

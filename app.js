@@ -1,7 +1,7 @@
 /**
  * =====================================================================
  * FRONTEND: WORD TO VISUAL PPT AI (GitHub Pages)
- * File: app.js (v3.2.0 - Mode Otomatis / Custom Header + Sinkron Log)
+ * File: app.js (v3.2.1 - Mode Otomatis / Custom Header + Sinkron Log)
  * =====================================================================
  */
 
@@ -81,6 +81,37 @@ function fmtText(str) {
   return el('forceUpperCase')?.checked ? s.toLocaleUpperCase('id-ID') : s;
 }
 
+async function parseJsonSafe(res) {
+  const raw = await res.text();
+  try {
+    return JSON.parse(raw);
+  } catch (_) {
+    const snippet = raw.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 280);
+    throw new Error(`Respons server bukan JSON valid (HTTP ${res.status}): ${snippet || 'kosong'}`);
+  }
+}
+
+async function postGas(payload, timeoutMs = 45000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(DEFAULT_GAS_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload),
+      signal: controller.signal
+    });
+    return await parseJsonSafe(res);
+  } catch (err) {
+    if (err && err.name === 'AbortError') {
+      throw new Error('Request ke Apps Script timeout. Coba kurangi jumlah slide atau aktifkan cache.');
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 function getTemplateConfig() {
   const mode = el('templateMode')?.value || 'auto';
   const isCustom = mode === 'custom';
@@ -105,6 +136,12 @@ function syncCustomPanel() {
 }
 
 el('templateMode')?.addEventListener('change', syncCustomPanel);
+el('themeSelect')?.addEventListener('change', () => {
+  if (currentDeck) renderSlidesPreview(currentDeck, el('themeSelect').value);
+});
+el('forceUpperCase')?.addEventListener('change', () => {
+  if (currentDeck) renderSlidesPreview(currentDeck, el('themeSelect').value);
+});
 el('lockHeaderAllSlides')?.addEventListener('change', () => {
   if (currentDeck) renderSlidesPreview(currentDeck, el('themeSelect').value);
 });
@@ -129,7 +166,7 @@ el('customLogoFile')?.addEventListener('change', (e) => {
       c.height = Math.max(1, Math.round((img.height || 120) * scale));
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
       customLogoDataUrl = c.toDataURL('image/png');
-      el('logoStatus').textContent = 'Logo siap: ' + file.name;
+      if (el('logoStatus')) el('logoStatus').textContent = 'Logo siap: ' + file.name;
       if (currentDeck) renderSlidesPreview(currentDeck, el('themeSelect').value);
     };
     img.src = reader.result;
@@ -140,7 +177,7 @@ el('customLogoFile')?.addEventListener('change', (e) => {
 el('btnClearLogo')?.addEventListener('click', () => {
   customLogoDataUrl = '';
   if (el('customLogoFile')) el('customLogoFile').value = '';
-  el('logoStatus').textContent = 'Belum ada logo custom';
+  if (el('logoStatus')) el('logoStatus').textContent = 'Belum ada logo custom';
   if (currentDeck) renderSlidesPreview(currentDeck, el('themeSelect').value);
 });
 
@@ -149,19 +186,23 @@ el('btnCheckModels')?.addEventListener('click', async () => {
   setStatus('Mengecek model aktif...', 'loading');
   try {
     const res = await fetch(DEFAULT_GAS_URL + '?action=list_models');
-    const json = await res.json();
+    const json = await parseJsonSafe(res);
     if (!json.ok) throw new Error(json.error || 'Gagal mengecek model.');
+    const models = Array.isArray(json.models) ? json.models : [];
+    const preferred = models.find((m) => /flash/i.test(m)) || models[0] || 'aktif';
     const badge = el('modelBadge');
-    badge.classList.remove('hidden');
-    badge.textContent = 'Model: ' + (json.models && json.models[0] ? json.models[0] : 'aktif');
-    setStatus('Model aktif terdeteksi (' + (json.count || 0) + ')', 'ok');
+    if (badge) {
+      badge.classList.remove('hidden');
+      badge.textContent = 'Model: ' + preferred;
+    }
+    setStatus('Model aktif terdeteksi (' + (json.count || models.length) + ')', 'ok');
   } catch (err) {
     setStatus('Gagal cek model', 'error');
     showError(err.message);
   }
 });
 
-el('docxFile').addEventListener('change', async (e) => {
+el('docxFile')?.addEventListener('change', async (e) => {
   const file = e.target.files && e.target.files[0];
   if (!file) return;
   showError('');
@@ -277,18 +318,18 @@ async function resolveSlidePng(slide, themeId, index) {
   return buildThemedArtworkPng(slide, themeId, index);
 }
 
-el('btnGenerate').addEventListener('click', async () => {
-  const text = el('sourceText').value.trim();
-  const title = el('titleInput').value.trim();
-  const theme = el('themeSelect').value;
-  const slideCount = parseInt(el('slideCount').value, 10) || 8;
-  const language = el('languageSelect').value;
-  const includeImages = el('includeImages').checked;
-  const forceRefresh = el('forceRefresh').checked;
+el('btnGenerate')?.addEventListener('click', async () => {
+  const text = el('sourceText')?.value.trim() || '';
+  const title = el('titleInput')?.value.trim() || '';
+  const theme = el('themeSelect')?.value || 'tactical_dark';
+  const slideCount = Math.max(3, Math.min(20, parseInt(el('slideCount')?.value, 10) || 8));
+  const language = el('languageSelect')?.value || 'Bahasa Indonesia';
+  const includeImages = Boolean(el('includeImages')?.checked);
+  const forceRefresh = Boolean(el('forceRefresh')?.checked);
   const tpl = getTemplateConfig();
 
   showError('');
-  el('exportLinks').classList.add('hidden');
+  el('exportLinks')?.classList.add('hidden');
 
   if (!text) {
     showError('Upload file .docx atau tempel teks dokumen terlebih dahulu.');
@@ -299,30 +340,25 @@ el('btnGenerate').addEventListener('click', async () => {
   setStatus('AI sedang menyusun slide...', 'loading');
 
   try {
-    const res = await fetch(DEFAULT_GAS_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({
-        action: 'generate_slides_json',
-        text,
-        title,
-        theme,
-        slideCount,
-        language,
-        includeImages: false,
-        forceRefresh,
-        templateConfig: {
-          mode: tpl.mode,
-          header: {
-            locked: tpl.header.locked,
-            text: tpl.header.text,
-            tag: tpl.header.tag
-          }
+    const json = await postGas({
+      action: 'generate_slides_json',
+      text,
+      title,
+      theme,
+      slideCount,
+      language,
+      includeImages: false,
+      forceRefresh,
+      templateConfig: {
+        mode: tpl.mode,
+        header: {
+          locked: tpl.header.locked,
+          text: tpl.header.text,
+          tag: tpl.header.tag
         }
-      })
+      }
     });
 
-    const json = await res.json();
     if (!json.ok) {
       throw new Error(json.error || 'Gagal membuat slide dari AI.');
     }
@@ -336,13 +372,15 @@ el('btnGenerate').addEventListener('click', async () => {
 
     if (json.modelUsed) {
       const badge = el('modelBadge');
-      badge.classList.remove('hidden');
-      badge.textContent = 'Model: ' + json.modelUsed;
+      if (badge) {
+        badge.classList.remove('hidden');
+        badge.textContent = 'Model: ' + json.modelUsed;
+      }
     }
 
     renderSlidesPreview(currentDeck, theme);
-    el('btnExportPptx').disabled = false;
-    el('btnExportGoogleSlides').disabled = !DEFAULT_GAS_URL;
+    if (el('btnExportPptx')) el('btnExportPptx').disabled = false;
+    if (el('btnExportGoogleSlides')) el('btnExportGoogleSlides').disabled = !DEFAULT_GAS_URL;
     setStatus('Slide siap di-export (' + currentDeck.slides.length + ' slide)', 'ok');
   } catch (err) {
     setStatus('Terjadi error', 'error');
@@ -352,9 +390,9 @@ el('btnGenerate').addEventListener('click', async () => {
   }
 });
 
-el('btnExportPptx').addEventListener('click', async () => {
+el('btnExportPptx')?.addEventListener('click', async () => {
   if (!currentDeck) return;
-  const themeId = el('themeSelect').value;
+  const themeId = el('themeSelect')?.value || 'tactical_dark';
   const palette = THEMES[themeId] || THEMES.tactical_dark;
   const tpl = getTemplateConfig();
   const hasLockedHeader = tpl.header.locked;
@@ -520,45 +558,43 @@ el('btnExportPptx').addEventListener('click', async () => {
   }
 });
 
-el('btnExportGoogleSlides').addEventListener('click', async () => {
+el('btnExportGoogleSlides')?.addEventListener('click', async () => {
   if (!currentDeck) return;
-  const theme = el('themeSelect').value;
+  const theme = el('themeSelect')?.value || 'tactical_dark';
   const tpl = getTemplateConfig();
 
   setStatus('Membuat Google Slides...', 'loading');
   el('btnExportGoogleSlides').disabled = true;
 
   try {
-    const res = await fetch(DEFAULT_GAS_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({
-        action: 'create_google_slides',
-        deck: currentDeck,
-        theme,
-        templateConfig: {
-          mode: tpl.mode,
-          header: {
-            locked: tpl.header.locked,
-            text: tpl.header.text,
-            tag: tpl.header.tag,
-            logoDataUrl: tpl.header.logoDataUrl
-          }
+    const json = await postGas({
+      action: 'create_google_slides',
+      deck: currentDeck,
+      theme,
+      templateConfig: {
+        mode: tpl.mode,
+        header: {
+          locked: tpl.header.locked,
+          text: tpl.header.text,
+          tag: tpl.header.tag,
+          logoDataUrl: tpl.header.logoDataUrl
         }
-      })
+      }
     });
-    const json = await res.json();
+
     if (!json.ok) {
       throw new Error(json.error || 'Gagal membuat Google Slides.');
     }
 
     const box = el('exportLinks');
-    box.classList.remove('hidden');
-    box.innerHTML = `
-      <div class="font-semibold text-emerald-300">Google Slides berhasil dibuat &amp; dicatat ke Log_Slide!</div>
-      <div><a href="${json.data.slidesUrl}" target="_blank" class="underline text-[#f5c451]">Buka di Google Slides</a></div>
-      <div><a href="${json.data.pptxExportUrl}" target="_blank" class="underline text-sky-300">Download .PPTX dari Google Drive</a></div>
-    `;
+    if (box) {
+      box.classList.remove('hidden');
+      box.innerHTML = `
+        <div class="font-semibold text-emerald-300">Google Slides berhasil dibuat &amp; dicatat ke Log_Slide!</div>
+        <div><a href="${escapeHtml(json.data.slidesUrl)}" target="_blank" class="underline text-[#f5c451]">Buka di Google Slides</a></div>
+        <div><a href="${escapeHtml(json.data.pptxExportUrl)}" target="_blank" class="underline text-sky-300">Download .PPTX dari Google Drive</a></div>
+      `;
+    }
     setStatus('Google Slides siap!', 'ok');
   } catch (err) {
     setStatus('Gagal membuat Google Slides', 'error');
@@ -572,6 +608,7 @@ function renderSlidesPreview(deck, themeId) {
   const palette = THEMES[themeId] || THEMES.tactical_dark;
   const tpl = getTemplateConfig();
   const container = el('slidesContainer');
+  if (!container) return;
   container.innerHTML = '';
 
   deck.slides.forEach((s, i) => {
@@ -630,12 +667,14 @@ function renderSlidesPreview(deck, themeId) {
 
 function setLoading(isLoading) {
   const btn = el('btnGenerate');
+  if (!btn) return;
   btn.disabled = isLoading;
   btn.textContent = isLoading ? 'Memproses...' : 'Buat Presentasi dengan AI';
 }
 
 function setStatus(msg, type) {
   const badge = el('statusBadge');
+  if (!badge) return;
   badge.textContent = msg;
   badge.className = 'px-3 py-1.5 rounded-full text-xs border ';
   if (type === 'loading') {
@@ -649,6 +688,7 @@ function setStatus(msg, type) {
 
 function showError(msg) {
   const box = el('logBox');
+  if (!box) return;
   if (!msg) {
     box.classList.add('hidden');
     box.textContent = '';

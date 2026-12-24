@@ -89,8 +89,8 @@ function getTemplateConfig() {
     isCustom,
     header: {
       locked: isCustom && (el('lockHeaderAllSlides')?.checked ?? true),
-      text: fmtText(el('customHeaderText')?.value || 'PUSDIKTER PUSTERAD — STAF PERSONEL BAGUM'),
-      tag: fmtText(el('customHeaderTag')?.value || 'INTERNAL'),
+      text: fmtText(el('customHeaderText')?.value || ''),
+      tag: fmtText(el('customHeaderTag')?.value || 'HALAMAN'),
       logoDataUrl: isCustom ? customLogoDataUrl : ''
     }
   };

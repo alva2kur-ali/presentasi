@@ -5,7 +5,7 @@
  * =====================================================================
  */
 
-const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbyBjqFkd13FFGx2hkAntUlcRMbfnxVJv28L3eHE1m0sGSngxdKAzTt9eDOTEfZM5dVg/exec';
+const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbw0xSxWMAWqrNEJMd7PNq_VBQq2AbMICzcD2HGydcyJl5A7cTykyNwaAlRX2174G6qL/exec';
 
 const THEMES = {
   tactical_dark: {

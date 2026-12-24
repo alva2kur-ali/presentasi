@@ -91,7 +91,7 @@ async function parseJsonSafe(res) {
   }
 }
 
-async function postGas(payload, timeoutMs = 45000) {
+async function postGas(payload, timeoutMs = 90000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -99,14 +99,15 @@ async function postGas(payload, timeoutMs = 45000) {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify(payload),
-      signal: controller.signal
+      signal: controller.signal,
+      redirect: 'follow'
     });
     return await parseJsonSafe(res);
   } catch (err) {
     if (err && err.name === 'AbortError') {
-      throw new Error('Request ke Apps Script timeout. Coba kurangi jumlah slide atau aktifkan cache.');
+      throw new Error('Request ke Apps Script timeout (90 detik). Coba kurangi jumlah slide atau aktifkan cache.');
     }
-    throw err;
+    throw new Error('Failed to fetch ke Apps Script: cek akses deployment (Anyone), URL /exec, atau koneksi/adblock.');
   } finally {
     clearTimeout(timer);
   }
